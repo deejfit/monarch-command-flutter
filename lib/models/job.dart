@@ -7,7 +7,9 @@ class Job {
     this.prompt,
     required this.status,
     this.machineId,
+    this.client,
     this.message,
+    this.missionId,
     this.createdAt,
     this.updatedAt,
   });
@@ -16,7 +18,11 @@ class Job {
   final String? prompt;
   final JobStatus status;
   final String? machineId;
+  /// Target app client (e.g. cursor, codex). Required by API when creating a job.
+  final String? client;
   final String? message;
+  /// Set when job is a task belonging to a mission (Igris). Direct jobs have no missionId.
+  final String? missionId;
   /// Unix timestamp in milliseconds. API returns a number.
   final int? createdAt;
   /// Unix timestamp in milliseconds. API returns a number.
@@ -30,7 +36,9 @@ class Job {
       prompt: json['prompt'] as String?,
       status: _parseStatus(json['status']),
       machineId: json['machineId'] as String?,
+      client: json['client'] as String?,
       message: json['message'] as String?,
+      missionId: json['missionId'] as String?,
       createdAt: _parseTimestamp(json['createdAt']),
       updatedAt: _parseTimestamp(json['updatedAt']),
     );
@@ -54,7 +62,9 @@ class Job {
     String? prompt,
     JobStatus? status,
     String? machineId,
+    String? client,
     String? message,
+    String? missionId,
     int? createdAt,
     int? updatedAt,
   }) {
@@ -63,11 +73,16 @@ class Job {
       prompt: prompt ?? this.prompt,
       status: status ?? this.status,
       machineId: machineId ?? this.machineId,
+      client: client ?? this.client,
       message: message ?? this.message,
+      missionId: missionId ?? this.missionId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// True if this job is a direct job (no mission). Mission tasks have missionId set.
+  bool get isDirectJob => missionId == null || missionId!.isEmpty;
 }
 
 enum JobStatus {

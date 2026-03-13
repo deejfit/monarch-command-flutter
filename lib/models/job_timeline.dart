@@ -16,6 +16,7 @@ class JobTimelineEntry {
     required this.timestamp,
     this.machineId = '',
     this.client = '',
+    this.statusMessage,
   });
 
   final JobTimelineRole role;
@@ -25,6 +26,8 @@ class JobTimelineEntry {
   final DateTime timestamp;
   final String machineId;
   final String client;
+  /// When status is error/done, the API message (e.g. "Cancelled by user") so UI can show "Cancelled" vs "Failed".
+  final String? statusMessage;
 }
 
 /// A job plus its immutable timeline of messages.
@@ -67,24 +70,14 @@ class JobWithTimeline {
   /// Within a job, ordering is by timestamp.
   JobWithTimeline applyStatusFromApi(Job updatedJob) {
     final next = List<JobTimelineEntry>.from(entries);
-    final hasRunning = next.any((e) => e.status == JobStatus.running);
     final hasDone = next.any((e) => e.status == JobStatus.done);
     final hasError = next.any((e) => e.status == JobStatus.error);
     final jobId = updatedJob.id ?? '';
     final machineId = updatedJob.machineId ?? '';
     final clientStr = client ?? '';
 
-    if (updatedJob.status == JobStatus.running && !hasRunning) {
-      next.add(JobTimelineEntry(
-        role: JobTimelineRole.system,
-        content: 'Running…',
-        status: JobStatus.running,
-        jobId: jobId,
-        timestamp: DateTime.now(),
-        machineId: machineId,
-        client: clientStr,
-      ));
-    }
+    // No "Running…" system message: queued jobs would all show it and it's confusing.
+    // User bubble still gets status updated (double check when running/done/error).
     if (updatedJob.status == JobStatus.done && !hasDone) {
       next.add(JobTimelineEntry(
         role: JobTimelineRole.system,
@@ -113,6 +106,24 @@ class JobWithTimeline {
     }
 
     next.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
+    // Update the first (user) entry's status so the bubble shows double check when received by API.
+    if (next.isNotEmpty &&
+        next.first.role == JobTimelineRole.user &&
+        next.first.status != updatedJob.status) {
+      final first = next.first;
+      next[0] = JobTimelineEntry(
+        role: first.role,
+        content: first.content,
+        status: updatedJob.status,
+        jobId: first.jobId,
+        timestamp: first.timestamp,
+        machineId: first.machineId,
+        client: first.client,
+        statusMessage: updatedJob.message,
+      );
+    }
+
     return JobWithTimeline(job: updatedJob, entries: next, client: client);
   }
 }

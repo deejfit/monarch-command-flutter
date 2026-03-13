@@ -35,17 +35,23 @@ class AppState extends ChangeNotifier {
   String? get selectedClient => _selectedClient;
 
   /// Clients available for selection: selected machine's clients, or union of all machines' when no machine selected.
+  /// If the API returns no clients, fallback so the user can still select.
+  static const List<String> _defaultClients = ['cursor', 'codex', 'antigravity'];
+
   List<String> get availableClients {
+    List<String> result;
     if (_selectedMachineId != null) {
       final match =
           _machines.where((m) => m.id == _selectedMachineId).toList();
-      return match.isEmpty ? const <String>[] : match.first.clients;
+      result = match.isEmpty ? const <String>[] : match.first.clients;
+    } else {
+      final union = <String>{};
+      for (final m in _machines) {
+        union.addAll(m.clients);
+      }
+      result = union.toList()..sort();
     }
-    final union = <String>{};
-    for (final m in _machines) {
-      union.addAll(m.clients);
-    }
-    return union.toList()..sort();
+    return result.isEmpty ? _defaultClients : result;
   }
 
   List<Machine> get machines => List.unmodifiable(_machines);
@@ -119,6 +125,14 @@ class AppState extends ChangeNotifier {
         final exists = _machines.any((m) => m.id == _selectedMachineId);
         if (!exists) _selectedMachineId = null;
       }
+      if (_selectedMachineId == null && _machines.isNotEmpty) {
+        for (final m in _machines) {
+          if (m.status?.toLowerCase() != 'offline' && m.id.isNotEmpty) {
+            _selectedMachineId = m.id;
+            break;
+          }
+        }
+      }
     } on ApiException catch (e) {
       _error = e.message;
     } catch (e) {
@@ -186,6 +200,21 @@ class AppState extends ChangeNotifier {
       _error = e.toString();
     } finally {
       _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Cancel a PENDING or RUNNING job. Updates timelines via refreshJobs.
+  Future<void> cancelJob(String jobId) async {
+    if (!hasValidApiUrl || jobId.isEmpty) return;
+    try {
+      await _api.cancelJob(jobId);
+      await refreshJobs();
+    } on ApiException catch (e) {
+      _error = e.message;
+      notifyListeners();
+    } catch (e) {
+      _error = e.toString();
       notifyListeners();
     }
   }

@@ -28,11 +28,11 @@ class Machine {
           ? lastSeenRaw
           : (lastSeenRaw is num ? lastSeenRaw.toInt() : null);
     }
-    final clientsRaw = json['clients'];
+    final clientsRaw = json['clients'] ?? json['supportedClients'] ?? json['app_clients'];
     List<String> clients = const [];
     if (clientsRaw is List<dynamic>) {
       clients = clientsRaw
-          .map((e) => (e?.toString().trim() ?? ''))
+          .map((e) => (e?.toString().trim().toLowerCase() ?? ''))
           .where((s) => s.isNotEmpty)
           .toList();
     }
